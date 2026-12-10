@@ -642,11 +642,15 @@ function savePdf(lang, opts){
   window.addEventListener("afterprint", done);
   /* Item pictures: items/<serial>.jpg (also .jpeg .png .webp, in small or capital letters). Missing pictures leave the space empty. */
   const exts = ["jpg","jpeg","png","webp","JPG","JPEG","PNG","WEBP"];  /* GitHub is case-sensitive, so capital extensions are tried too */
+  /* A "/" cannot be part of a file name. Google Drive lets you name a file BJ-J6013/34.jpg and the sync stores it as BJ-J6013／34.jpg (full-width slash),
+     so serials that contain "/" are also tried with ／ , _ and - in its place. */
+  const nameVariants = serial => /\//.test(serial) ? [serial.replace(/\//g, "\uFF0F"), serial.replace(/\//g, "_"), serial.replace(/\//g, "-")] : [serial];
   const settle = im => new Promise(res => {
-    let k = 0; const serial = encodeURIComponent(im.dataset.serial);
-    im.onload = () => res(); 
-    im.onerror = () => { k++; if (k < exts.length) im.src = "items/" + serial + "." + exts[k]; else { im.style.display = "none"; res(); } };
-    im.src = "items/" + serial + "." + exts[0];
+    const tries = []; nameVariants(String(im.dataset.serial)).forEach(n => exts.forEach(e => tries.push("items/" + encodeURIComponent(n) + "." + e)));
+    let k = 0;
+    im.onload = () => res();
+    im.onerror = () => { k++; if (k < tries.length) im.src = tries[k]; else { im.style.display = "none"; res(); } };
+    im.src = tries[0];
   });
   const fixed = [...$("printSheet").querySelectorAll("img:not(.pic)")].map(im => im.complete ? 0 : new Promise(r => { im.onload = r; im.onerror = r; }));
   const pics = [...$("printSheet").querySelectorAll("img.pic")].map(settle);
